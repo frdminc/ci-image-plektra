@@ -1,20 +1,20 @@
 # CI image for Plektra jobs on SIPB Hyades (forgejo.mit.edu, libkrun runner): the
 # cirruslabs Android SDK image plus JDK 17, node (so node actions such as
 # actions/checkout run) and the loopback LD_PRELOAD shim for libkrun TSI.
-# Shim source is pinned by commit, not copied here:
-# https://forgejo.mit.edu/djbclark/loopback-port-shim (docs/shim-by-default.md)
+# Vendored loopback-port-shim.c verbatim from loopback-port-shim commit
+# 3c106a83b969996985bd2acd7983b7a41a56d575 (MIT License, Copyright (c) 2026 Daniel JB Clark).
 FROM ghcr.io/cirruslabs/android-sdk:36
 
 USER root
-ARG SHIM_SHA=3c106a83b969996985bd2acd7983b7a41a56d575
-ARG SHIM_URL=https://forgejo.mit.edu/djbclark/loopback-port-shim/raw/commit/${SHIM_SHA}/loopback-port-shim.c
+ARG SHIM_SHA256=76da3ff7fe7081e571e72e6fafb55995137ff42a11baec9bd9bfb95958297088
 
 RUN apt-get update -qq \
  && apt-get install -y -qq --no-install-recommends openjdk-17-jdk-headless nodejs curl ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 # gcc comes with the base image; the shim is built once here instead of in every job.
-RUN curl -fsSL "$SHIM_URL" -o /tmp/portshim.c \
+COPY loopback-port-shim.c /tmp/portshim.c
+RUN echo "${SHIM_SHA256}  /tmp/portshim.c" | sha256sum -c - \
  && gcc -shared -fPIC -O2 -pthread -o /usr/local/lib/portshim.so /tmp/portshim.c -ldl \
  && rm /tmp/portshim.c
 
